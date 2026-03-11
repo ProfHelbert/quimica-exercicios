@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafio das Misturas - Jogo Interativo</title>
+    <style>
+        :root {
+            --primary:   #2c3e50;
+            --secondary: #3498db;
+            --accent:    #e74c3c;
+            --success:   #27ae60;
+            --light:     #ecf0f1;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--light);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        #game-container {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            max-width: 900px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .board {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 5px;
+            margin: 20px 0;
+            background: #ddd;
+            padding: 12px;
+            border-radius: 10px;
+        }
+
+        .step {
+            width: 42px;
+            height: 42px;
+            border: 2px solid var(--primary);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 11px;
+            background: white;
+            transition: transform 0.3s, background 0.3s;
+        }
+
+        .step.active {
+            background: var(--secondary);
+            color: white;
+            transform: scale(1.25);
+        }
+
+        .step.finish {
+            background: var(--accent);
+            color: white;
+            font-size: 16px;
+        }
+
+        #level-selector { margin: 12px 0; }
+
+        #level-selector button {
+            margin: 4px;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+
+        .lvl-btn.selected { outline: 3px solid #f39c12; }
+
+        #progress-label {
+            font-size: 13px;
+            color: #555;
+            margin-bottom: 6px;
+        }
+
+        #progress-bar-wrap {
+            background: #ddd;
+            border-radius: 20px;
+            height: 12px;
+            margin: 6px auto 14px;
+            max-width: 420px;
+            overflow: hidden;
+        }
+
+        #progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success), var(--secondary));
+            border-radius: 20px;
+            transition: width 0.5s ease;
+            width: 0%;
+        }
+
+        #card-display {
+            display: none;
+            min-height: 280px;
+            border: 3px dashed var(--secondary);
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 10px;
+            background: #f9f9f9;
+        }
+
+        #difficulty-badge {
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            color: white;
+            margin-bottom: 8px;
+        }
+
+        .graph-sim {
+            width: 250px;
+            height: 160px;
+            margin: 10px auto;
+            border-left: 2px solid #333;
+            border-bottom: 2px solid #333;
+            position: relative;
+            background: #fff;
+        }
+
+        .graph-sim .axis-label-y {
+            position: absolute;
+            top: -18px;
+            left: -4px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .graph-sim .axis-label-x {
+            position: absolute;
+            bottom: -18px;
+            right: 0;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .seg {
+            position: absolute;
+            height: 3px;
+            background: var(--accent);
+            transform-origin: left center;
+        }
+
+        .graph-caption { font-size: 11px; color: #555; margin-top: 22px; }
+
+        button {
+            padding: 10px 20px;
+            font-size: 15px;
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            background: var(--primary);
+            color: white;
+            transition: opacity 0.2s, transform 0.1s;
+        }
+
+        button:hover:not(:disabled) { opacity: 0.88; transform: scale(1.02); }
+        button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .opt-btn {
+            display: block;
+            margin: 7px auto;
+            background: var(--secondary);
+            width: 100%;
+            max-width: 360px;
+            text-align: left;
+            padding-left: 16px;
+        }
+
+        .opt-btn.correct-ans { background: var(--success) !important; }
+        .opt-btn.wrong-ans   { background: var(--accent)  !important; }
+
+        #status-msg {
+            font-weight: bold;
+            margin: 10px 0;
+            min-height: 24px;
+            font-size: 15px;
+        }
+
+        #score-board {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            font-size: 14px;
+            margin-bottom: 6px;
+            flex-wrap: wrap;
+        }
+
+        #score-board span { font-weight: bold; }
+
+        #feedback-box {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            display: none;
+            background: #eaf4fb;
+            border: 1px solid #aad4f0;
+            text-align: left;
+        }
+
+        #grade-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.75);
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        #grade-modal.show { display: flex; }
+
+        .grade-box {
+            background: white;
+            border-radius: 20px;
+            padding: 36px 30px;
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: popIn 0.4s cubic-bezier(.34,1.56,.64,1);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.6); opacity: 0; }
+            to   { transform: scale(1);   opacity: 1; }
+        }
+
+        .grade-emoji  { font-size: 60px; margin-bottom: 6px; }
+
+        .grade-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--primary);
+            margin-bottom: 4px;
+        }
+
+        .grade-number {
+            font-size: 72px;
+            font-weight: bold;
+            margin: 8px 0 2px;
+        }
+
+        .grade-label {
+            font-size: 15px;
+            font-weight: bold;
+            margin-bottom: 14px;
+        }
+
+        .grade-bar-wrap {
+            background: #eee;
+            border-radius: 20px;
+            height: 10px;
+            margin: 6px auto 12px;
+            max-width: 280px;
+            overflow: hidden;
+        }
+
+        .grade-bar-fill { height: 100%; border-radius: 20px; transition: width 1s ease; }
+
+        .grade-stats {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 12px 0;
+        }
+
+        .g-stat {
+            background: #f4f6f8;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 6px 14px;
+            font-size: 13px;
+        }
+
+        .g-stat strong { display: block; font-size: 18px; margin-top: 2px; }
+
+        .grade-feedback {
+            font-size: 14px; line-height: 1.7; color: #444;
+            margin: 12px 0; padding: 12px 16px; border-radius: 10px;
+            background: #f0f8ff; border: 1px solid #cce4f7; text-align: left;
+        }
+
+        .grade-suggestions {
+            font-size: 13px; line-height: 1.8; color: #555;
+            margin: 10px 0 18px; padding: 12px 16px; border-radius: 10px;
+            background: #fffbea; border: 1px solid #f5e07a; text-align: left;
+        }
+
+        .grade-suggestions strong {
+            display: block; color: #b8860b; margin-bottom: 6px; font-size: 14px;
+        }
+
+        #restart-btn {
+            background: var(--primary); color: white; padding: 12px 28px;
+            border-radius: 8px; font-size: 15px; cursor: pointer;
+            border: none; transition: opacity 0.2s;
+        }
+
+        #restart-btn:hover { opacity: 0.85; }
+    </style>
+</head>
+<body>
+
+<!-- Modal de Nota Final -->
+<div id="grade-modal">
+    <div class="grade-box">
+        <div class="grade-emoji" id="grade-emoji">🏆</div>
+        <div class="grade-title">Relatório de Desempenho</div>
+        <div class="grade-number" id="grade-number">0,0</div>
+        <div class="grade-label"  id="grade-label">—</div>
+        <div class="grade-bar-wrap">
+            <div class="grade-bar-fill" id="grade-bar" style="width:0%"></div>
+        </div>
+        <div class="grade-stats">
+            <div class="g-stat">✅ Acertos<strong id="g-hits">0</strong></div>
+            <div class="g-stat">❌ Erros<strong id="g-misses">0</strong></div>
+            <div class="g-stat">📋 Respondidas<strong id="g-answered">0</strong></div>
+            <div class="g-stat">⭐ Pontos<strong id="g-points">0</strong></div>
+        </div>
+        <div class="grade-feedback"    id="grade-feedback"></div>
+        <div class="grade-suggestions" id="grade-suggestions"></div>
+        <button id="restart-btn" onclick="location.reload()">🔄 Jogar Novamente</button>
+    </div>
+</div>
+
+<!-- Jogo -->
+<div id="game-container">
+    <h1>🧪 Desafio das Misturas</h1>
+    <p><strong>Escola CEEFMTI - Afonso Cláudio</strong></p>
+    <p>Responda <strong>10 questões</strong> para completar o jogo e receber sua nota!</p>
+
+    <div id="level-selector">
+        <strong>Nível de dificuldade:</strong><br>
+        <button class="lvl-btn selected" data-level="easy"   onclick="setLevel('easy')">🟢 Fácil</button>
+        <button class="lvl-btn"          data-level="medium" onclick="setLevel('medium')">🟡 Médio</button>
+        <button class="lvl-btn"          data-level="hard"   onclick="setLevel('hard')">🔴 Difícil</button>
+        <button class="lvl-btn"          data-level="all"    onclick="setLevel('all')">🔀 Todos</button>
+    </div>
+
+    <div id="progress-label">Progresso: <span id="answered-count">0</span> / 10 questões respondidas</div>
+    <div id="progress-bar-wrap"><div id="progress-bar-fill"></div></div>
+
+    <div id="score-board">
+        <div>✅ Acertos: <span id="hits">0</span></div>
+        <div>❌ Erros: <span id="misses">0</span></div>
+        <div>📍 Casa: <span id="pos-display">0</span> / 40</div>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <div id="controls">
+        <button onclick="rollDice()" id="dice-btn">🎲 Rolar Dado</button>
+        <div id="status-msg"></div>
+    </div>
+
+    <div id="card-display">
+        <div id="difficulty-badge"></div>
+        <h3 id="card-title">Desafio!</h3>
+        <p id="card-text" style="font-size:15px; font-weight:500;"></p>
+        <div id="graph-area"></div>
+        <div id="options-area"></div>
+        <div id="feedback-box"></div>
+    </div>
+</div>
+
+<script>
+/* ------------------------------
+   CONFIGURAÇÃO
+------------------------------ */
+const TOTAL_STEPS   = 32;
+const MAX_QUESTIONS = 15;
+
+let currentPos     = 0;
+let hits           = 0;
+let misses         = 0;
+let answered       = 0;
+let totalPoints    = 0;
+let selectedLevel  = 'easy';
+let currentCard    = null;
+let gameOver       = false;
+let questionLocked = false;
+
+const track = {
+    easy:   { hits: 0, misses: 0 },
+    medium: { hits: 0, misses: 0 },
+    hard:   { hits: 0, misses: 0 }
+};
+
+const WEIGHT = { easy: 1, medium: 2, hard: 3 };
+
+const boardEl     = document.getElementById('board');
+const cardDisplay = document.getElementById('card-display');
+const statusMsg   = document.getElementById('status-msg');
+const diceBtn     = document.getElementById('dice-btn');
+
+/* ------------------------------
+   32 QUESTÕES
+------------------------------ */
+const cards = [
+    /* -- FÁCIL (13) -- */
+    { level:'easy', type:'text',
+      q:'A água destilada é classificada como:',
+      options:['Substância pura','Mistura homogênea','Mistura heterogênea'], correct:0,
+      feedback:'A água destilada é composta apenas por moléculas de H₂O, sem impurezas — substância pura.' },
+
+    { level:'easy', type:'text',
+      q:'O ar atmosférico (seco e limpo) é um exemplo de:',
+      options:['Substância pura','Mistura homogênea','Mistura heterogênea'], correct:1,
+      feedback:'O ar é formado por N₂, O₂ e outros gases dispersos — uma única fase visível: mistura homogênea.' },
+
+    { level:'easy', type:'text',
+      q:'Uma mistura homogênea apresenta:',
+      options:['Apenas uma fase visível','Duas ou mais fases visíveis','Sempre coloração branca'], correct:0,
+      feedback:'Mistura homogênea = sistema monofásico. As substâncias estão tão bem misturadas que só enxergamos uma fase.' },
+
+    { level:'easy', type:'text',
+      q:'Uma mistura heterogênea apresenta:',
+      options:['Uma única fase uniforme','Duas ou mais fases visíveis','Ponto de fusão constante'], correct:1,
+      feedback:'Em misturas heterogêneas conseguimos distinguir visualmente as fases, como na água com óleo.' },
+
+    { level:'easy', type:'text',
+      q:'Substâncias simples são formadas por:',
+      options:['Apenas um tipo de átomo','Dois tipos de átomos ligados','Mistura de moléculas diferentes'], correct:0,
+      feedback:'Exemplos: O₂, N₂, Fe, Cu — formados por um único tipo de elemento químico.' },
+
+    { level:'easy', type:'text',
+      q:'Substâncias compostas são formadas por:',
+      options:['Apenas um tipo de átomo','Dois ou mais tipos de átomos quimicamente ligados','Mistura simples de elementos'], correct:1,
+      feedback:'Exemplos: H₂O, NaCl, CO₂ — átomos de elementos diferentes unidos por ligações químicas.' },
+
+    { level:'easy', type:'text',
+      q:'O sal de cozinha dissolvido em água forma:',
+      options:['Mistura heterogênea','Mistura homogênea (solução)','Substância pura'], correct:1,
+      feedback:'A solução salina tem uma única fase — os íons Na⁺ e Cl⁻ estão dispersos uniformemente na água.' },
+
+    { level:'easy', type:'text',
+      q:'Areia e água misturadas formam:',
+      options:['Substância pura','Mistura homogênea','Mistura heterogênea'], correct:2,
+      feedback:'A areia não se dissolve na água — podemos ver as duas fases: mistura heterogênea.' },
+
+    { level:'easy', type:'text',
+      q:'Durante a mudança de estado físico de uma substância pura, a temperatura:',
+      options:['Aumenta continuamente','Permanece constante','Diminui até zerar'], correct:1,
+      feedback:'A energia fornecida é usada para romper forças intermoleculares, não para elevar a temperatura.' },
+
+    { level:'easy', type:'text',
+      q:'Qual das alternativas é uma mistura homogênea sólida (liga metálica)?',
+      options:['Granito','Latão (cobre + zinco)','Areia + pedras'], correct:1,
+      feedback:'Ligas metálicas como latão, bronze e aço são misturas homogêneas no estado sólido.' },
+
+    { level:'easy', type:'graph', graphType:'pure',
+      q:'O gráfico abaixo apresenta dois patamares bem definidos (fusão e ebulição). Ele representa:',
+      options:['Substância pura','Mistura eutética','Mistura azeotrópica'], correct:0,
+      feedback:'Dois patamares com temperatura fixa é a assinatura clássica de uma substância pura.' },
+
+    { level:'easy', type:'graph', graphType:'eutetic',
+      q:'O gráfico mostra patamar apenas na fusão e temperatura variável na ebulição. Isso indica:',
+      options:['Substância pura','Mistura eutética','Mistura azeotrópica'], correct:1,
+      feedback:'Misturas eutéticas têm ponto de fusão constante (como substâncias puras), mas a ebulição varia.' },
+
+    { level:'easy', type:'graph', graphType:'azeotropic',
+      q:'O gráfico mostra temperatura variável na fusão, mas patamar na ebulição. Trata-se de:',
+      options:['Substância pura','Mistura eutética','Mistura azeotrópica'], correct:2,
+      feedback:'Misturas azeotrópicas apresentam ponto de ebulição constante, mas a fusão não é fixa.' },
+
+    /* -- MÉDIO (14) -- */
+    { level:'medium', type:'text',
+      q:'O que caracteriza uma mistura eutética?',
+      options:['Ponto de ebulição constante','Ponto de fusão constante mínimo para o sistema','Ambos os pontos constantes'], correct:1,
+      feedback:'A composição eutética é aquela com menor ponto de fusão do sistema. Exemplo: liga Sn-Pb para solda.' },
+
+    { level:'medium', type:'text',
+      q:'O álcool 96% (v/v) etanol/água é um exemplo de:',
+      options:['Substância simples','Mistura azeotrópica','Mistura eutética'], correct:1,
+      feedback:'A mistura etanol/água 96% forma um azeótropo de mínimo — vapor e líquido têm a mesma composição, impossibilitando separação por destilação simples.' },
+
+    { level:'medium', type:'text',
+      q:'Ao destilar uma mistura azeotrópica, no ponto azeotrópico:',
+      options:['O vapor é mais rico no componente mais volátil','Vapor e líquido têm a mesma composição','A destilação separa completamente os componentes'], correct:1,
+      feedback:'No ponto azeotrópico a composição do vapor iguala a do líquido — a destilação comum não consegue separar mais.' },
+
+    { level:'medium', type:'text',
+      q:'O bronze (cobre + estanho) é classificado como:',
+      options:['Substância simples','Substância composta','Mistura homogênea metálica (liga)'], correct:2,
+      feedback:'Ligas metálicas são misturas homogêneas — os metais se misturam em escala atômica, formando uma única fase.' },
+
+    { level:'medium', type:'text',
+      q:'Uma mistura eutética se assemelha a uma substância pura porque:',
+      options:['Funde a temperatura constante','Ferve a temperatura constante','Não tem cor definida'], correct:0,
+      feedback:'Durante a fusão da mistura eutética, a temperatura não varia — comportamento análogo ao de uma substância pura.' },
+
+    { level:'medium', type:'text',
+      q:'Em relação ao ponto de fusão da mistura eutética, é correto dizer que:',
+      options:['É maior que o de qualquer componente puro','É menor que o de qualquer componente puro','É igual ao do componente mais abundante'], correct:1,
+      feedback:'O ponto eutético é sempre o menor ponto de fusão possível para aquele sistema de componentes.' },
+
+    { level:'medium', type:'text',
+      q:'Misturas azeotrópicas são importantes industrialmente porque:',
+      options:['São facilmente separadas por destilação simples','Limitam a pureza máxima obtida por destilação','São sempre corrosivas'], correct:1,
+      feedback:'Exemplo: etanol/água 96% — para chegar a 100% é preciso usar peneiras moleculares ou destilação azeotrópica com terceiro componente.' },
+
+    { level:'medium', type:'text',
+      q:'Em um gráfico de aquecimento, um patamar representa:',
+      options:['Aquecimento acelerado','Mudança de estado físico (temperatura constante)','Resfriamento brusco'], correct:1,
+      feedback:'Durante o patamar, toda a energia fornecida é usada na mudança de estado, sem elevar a temperatura.' },
+
+    { level:'medium', type:'text',
+      q:'A curva de aquecimento é utilizada para:',
+      options:['Determinar pontos de fusão e ebulição e identificar o tipo de sistema','Calcular a massa molar diretamente','Medir a pressão do sistema'], correct:0,
+      feedback:'Analisando os patamares da curva, identificamos se é substância pura, eutética ou azeotrópica.' },
+
+    { level:'medium', type:'graph', graphType:'eutetic',
+      q:'O gráfico com patamar apenas na fusão indica que a mistura eutética funde a temperatura:',
+      options:['Variável, dependendo da composição','Constante, característica daquela composição exata','Sempre igual a 0 °C'], correct:1,
+      feedback:'Apenas na composição eutética exata a fusão ocorre a temperatura fixa. Outras composições fundem em faixa.' },
+
+    { level:'medium', type:'graph', graphType:'azeotropic',
+      q:'Patamar na ebulição, mas fusão em faixa de temperatura. Este comportamento indica:',
+      options:['Mistura azeotrópica','Mistura eutética','Substância pura'], correct:0,
+      feedback:'Patamar fixo só na ebulição = marca registrada de azeótropo.' },
+
+    { level:'medium', type:'graph', graphType:'pure',
+      q:'Curva com aquecimento → platô (fusão) → aquecimento → platô (ebulição) é típica de:',
+      options:['Mistura azeotrópica','Substância pura','Mistura heterogênea'], correct:1,
+      feedback:'Dois patamares nítidos: fusão constante e ebulição constante — padrão de substância pura.' },
+
+    { level:'medium', type:'graph', graphType:'eutetic',
+      q:'Único patamar bem definido (fusão) e ebulição variável pode indicar:',
+      options:['Substância pura','Mistura eutética na composição exata','Mistura azeotrópica'], correct:1,
+      feedback:'Na composição eutética exata, o comportamento na fusão imita o de uma substância pura.' },
+
+    { level:'medium', type:'graph', graphType:'azeotropic',
+      q:'Curva sem patamar na fusão, mas com patamar estável na ebulição. Que sistema é este?',
+      options:['Mistura eutética','Mistura azeotrópica','Substância composta pura'], correct:1,
+      feedback:'A ausência de patamar na fusão descarta eutética e substância pura — o patamar só na ebulição aponta para azeótropo.' },
+
+    /* -- DIFÍCIL (05) -- */
+    { level:'hard', type:'text',
+      q:'Em um diagrama T-x de sistema com azeótropo de mínimo, o ponto azeotrópico corresponde a:',
+      options:['Um máximo na curva de bolha','Um mínimo nas curvas de bolha e orvalho','Um ponto onde as curvas cruzam com inclinação infinita'], correct:1,
+      feedback:'No azeótropo de mínimo, as curvas de bolha e orvalho se tocam num mínimo de temperatura — vapor e líquido têm mesma composição nesse ponto.' },
+
+    { level:'hard', type:'text',
+      q:'O que distingue um sólido eutético de uma substância pura sólida microscopicamente?',
+      options:['O eutético é formado por lamelas ou grãos alternados dos dois componentes; a substância pura tem estrutura cristalina uniforme','São idênticos microscopicamente','O eutético sempre tem cor diferente'], correct:0,
+      feedback:'Microscopicamente, o eutético sólido mostra microestrutura lamelar de duas fases cristalinas intercaladas — diferente da estrutura única de uma substância pura.' },
+
+    { level:'hard', type:'graph', graphType:'pure',
+      q:'Dois patamares experimentais com pequena inclinação. A explicação mais provável é:',
+      options:['A amostra é certamente mistura heterogênea','Perdas de calor e impurezas traço — amostra provavelmente é substância pura com pequenas impurezas','O equipamento está quebrado e os dados são inúteis'], correct:1,
+      feedback:'Curvas reais nunca são ideais. Pequenas inclinações nos patamares são normais e devem-se a imperfeições experimentais e traços de impureza.' },
+
+    { level:'hard', type:'graph', graphType:'eutetic',
+      q:'Ao aquecer mistura com composição diferente da eutética (dentro do sistema binário), a fusão começa:',
+      options:['Sempre na temperatura eutética e termina acima dela','Abaixo da temperatura eutética','Exatamente na temperatura do componente majoritário'], correct:0,
+      feedback:'Para qualquer composição dentro do sistema (exceto a eutética pura), a fusão inicia na T eutética e termina na curva de liquidus — uma faixa de fusão.' },
+
+    { level:'hard', type:'graph', graphType:'azeotropic',
+      q:'Um gráfico mostra ebulição perfeitamente plana em toda a destilação, sem enriquecimento. Isso indica:',
+      options:['Substância pura sofrendo destilação normal','Sistema na composição azeotrópica exata sendo destilado','Mistura eutética sendo aquecida'], correct:1,
+      feedback:'Quando a mistura já está na composição azeotrópica, vapor e líquido têm sempre a mesma composição — temperatura de ebulição constante em toda a destilação.' }
+];
+
+
+/* ------------------------------
+   TABULEIRO — 32 casas
+------------------------------ */
+for (let i = 0; i <= TOTAL_STEPS; i++) {
+    const div = document.createElement('div');
+    div.className = 'step' + (i === TOTAL_STEPS ? ' finish' : '');
+    div.id = 'step-' + i;
+    div.innerText = i === TOTAL_STEPS ? '🏁' : i;
+    boardEl.appendChild(div);
+}
+document.getElementById('step-0').classList.add('active');
+
+/* ------------------------------
+   NÍVEL
+------------------------------ */
+function setLevel(level) {
+    selectedLevel = level;
+    document.querySelectorAll('.lvl-btn').forEach(b => b.classList.remove('selected'));
+    document.querySelector('.lvl-btn[data-level="' + level + '"]').classList.add('selected');
+}
+
+function getFilteredCards() {
+    if (selectedLevel === 'all') return cards;
+    return cards.filter(c => c.level === selectedLevel);
+}
+
+/* ------------------------------
+   PROGRESSO
+------------------------------ */
+function updateProgress() {
+    document.getElementById('answered-count').innerText = answered;
+    const pct = (answered / MAX_QUESTIONS) * 100;
+    document.getElementById('progress-bar-fill').style.width = pct + '%';
+}
+
+/* ------------------------------
+   DADO
+------------------------------ */
+function rollDice() {
+    if (gameOver) return;
+    /* Se o card ainda está visível (jogador acabou de responder),
+       clicar no dado fecha o card e rola normalmente */
+    if (cardDisplay.style.display !== 'none') {
+        cardDisplay.style.display = 'none';
+        statusMsg.innerText = '';
+    }
+    const move = Math.floor(Math.random() * 4) + 1;
+    statusMsg.style.color = '#2c3e50';
+    statusMsg.innerText = 'Você tirou ' + move + '! Avançando...';
+    diceBtn.disabled = true;
+    setTimeout(() => updatePosition(move), 700);
+}
+
+/* ------------------------------
+   MOVIMENTAÇÃO
+------------------------------ */
+function updatePosition(move) {
+    document.getElementById('step-' + currentPos).classList.remove('active');
+    currentPos = Math.min(currentPos + move, TOTAL_STEPS);
+    document.getElementById('step-' + currentPos).classList.add('active');
+    document.getElementById('pos-display').innerText = currentPos;
+
+    if (currentPos >= TOTAL_STEPS) {
+        setTimeout(() => showGrade(), 400);
+    } else {
+        showCard();
+    }
+}
+
+/* ------------------------------
+   EXIBIR CARTA
+------------------------------ */
+function showCard() {
+    const pool = getFilteredCards();
+    if (pool.length === 0) {
+        statusMsg.innerText = 'Nenhuma questão disponível para este nível. Selecione outro.';
+        diceBtn.disabled = false;
+        return;
+    }
+
+    currentCard = pool[Math.floor(Math.random() * pool.length)];
+
+    const badge    = document.getElementById('difficulty-badge');
+    const levelMap = {
+        easy:   ['🟢 Fácil',   '#27ae60'],
+        medium: ['🟡 Médio',   '#f39c12'],
+        hard:   ['🔴 Difícil', '#e74c3c']
+    };
+    const info = levelMap[currentCard.level];
+    badge.innerText        = info[0];
+    badge.style.background = info[1];
+
+    document.getElementById('card-text').innerText = currentCard.q;
+    document.getElementById('feedback-box').style.display = 'none';
+    document.getElementById('graph-area').innerHTML   = '';
+    document.getElementById('options-area').innerHTML = '';
+
+    questionLocked = false;
+
+    if (currentCard.type === 'graph') {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'graph-sim';
+        drawGraph(wrapper, currentCard.graphType);
+        document.getElementById('graph-area').appendChild(wrapper);
+    }
+
+    currentCard.options.forEach(function(opt, idx) {
+        const btn = document.createElement('button');
+        btn.className = 'opt-btn';
+        btn.innerText = String.fromCharCode(65 + idx) + ') ' + opt;
+        btn.onclick = function() { checkAnswer(idx, btn); };
+        document.getElementById('options-area').appendChild(btn);
+    });
+
+    cardDisplay.style.display = 'block';
+    cardDisplay.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* ------------------------------
+   GRÁFICO
+------------------------------ */
+function drawGraph(container, type) {
+    const yLabel = document.createElement('div');
+    yLabel.className = 'axis-label-y';
+    yLabel.innerText = 'T (°C)';
+    container.appendChild(yLabel);
+
+    const xLabel = document.createElement('div');
+    xLabel.className = 'axis-label-x';
+    xLabel.innerText = 'Tempo →';
+    container.appendChild(xLabel);
+
+    let segments = [];
+
+    if (type === 'pure') {
+        segments = [
+            { x:5,   y:130, w:45, angle:-35 },
+            { x:45,  y:90,  w:50, angle:0   },
+            { x:95,  y:90,  w:35, angle:-35 },
+            { x:125, y:48,  w:50, angle:0   },
+            { x:175, y:48,  w:30, angle:-20 }
+        ];
+        addCaption(container, 'Fusão constante + Ebulição constante');
+    } else if (type === 'eutetic') {
+        segments = [
+            { x:5,   y:130, w:45, angle:-35 },
+            { x:45,  y:90,  w:50, angle:0   },
+            { x:95,  y:90,  w:60, angle:-30 },
+            { x:150, y:60,  w:50, angle:-15 }
+        ];
+        addCaption(container, 'Fusão constante / Ebulição variável');
+    } else if (type === 'azeotropic') {
+        segments = [
+            { x:5,   y:135, w:40, angle:-30 },
+            { x:40,  y:110, w:45, angle:-25 },
+            { x:80,  y:88,  w:35, angle:-20 },
+            { x:112, y:62,  w:55, angle:0   },
+            { x:167, y:62,  w:30, angle:-15 }
+        ];
+        addCaption(container, 'Fusão variável / Ebulição constante');
+    }
+
+    segments.forEach(function(s) {
+        const seg = document.createElement('div');
+        seg.className = 'seg';
+        seg.style.left      = s.x + 'px';
+        seg.style.top       = s.y + 'px';
+        seg.style.width     = s.w + 'px';
+        seg.style.transform = 'rotate(' + s.angle + 'deg)';
+        container.appendChild(seg);
+    });
+}
+
+function addCaption(container, text) {
+    const p = document.createElement('p');
+    p.className = 'graph-caption';
+    p.innerText = text;
+    container.appendChild(p);
+}
+
+/* ------------------------------
+   VERIFICAR RESPOSTA
+   ✅ Única alteração feita:
+   após responder, o botão Rolar Dado
+   é habilitado IMEDIATAMENTE.
+   O jogador lê o feedback e clica
+   no dado quando quiser continuar.
+------------------------------ */
+function checkAnswer(selected, clickedBtn) {
+    if (questionLocked) return;
+    questionLocked = true;
+
+    const allBtns     = document.querySelectorAll('.opt-btn');
+    const feedbackBox = document.getElementById('feedback-box');
+
+    allBtns.forEach(function(b) { b.disabled = true; });
+    allBtns[currentCard.correct].classList.add('correct-ans');
+    feedbackBox.style.display = 'block';
+
+    answered++;
+    updateProgress();
+
+    if (selected === currentCard.correct) {
+        hits++;
+        track[currentCard.level].hits++;
+        totalPoints += WEIGHT[currentCard.level];
+        document.getElementById('hits').innerText = hits;
+
+        statusMsg.style.color = 'green';
+        statusMsg.innerText   = '✅ Correto! Clique em Rolar Dado para continuar.';
+        feedbackBox.style.background  = '#eafaf1';
+        feedbackBox.style.borderColor = '#82e0aa';
+        feedbackBox.innerHTML = '<strong>💡 Explicação:</strong> ' + currentCard.feedback;
+
+    } else {
+        misses++;
+        track[currentCard.level].misses++;
+        clickedBtn.classList.add('wrong-ans');
+        document.getElementById('misses').innerText = misses;
+
+        // aplica penalidade imediatamente
+        if (currentPos > 0) {
+            document.getElementById('step-' + currentPos).classList.remove('active');
+            currentPos--;
+            document.getElementById('step-' + currentPos).classList.add('active');
+            document.getElementById('pos-display').innerText = currentPos;
+        }
+
+        statusMsg.style.color = '#e74c3c';
+        statusMsg.innerText   = '❌ Incorreto! Voltou 1 casa. Clique em Rolar Dado para continuar.';
+        feedbackBox.style.background  = '#fdedec';
+        feedbackBox.style.borderColor = '#f1948a';
+        feedbackBox.innerHTML = '<strong>💡 Explicação:</strong> ' + currentCard.feedback;
+    }
+
+    // ✅ ALTERAÇÃO: habilita o dado imediatamente após responder
+    if (answered >= MAX_QUESTIONS) {
+        // última questão: dado leva para nota final
+        diceBtn.disabled = false;
+        diceBtn.onclick = function() {
+            cardDisplay.style.display = 'none';
+            showGrade();
+        };
+    } else {
+        diceBtn.disabled = false;
+    }
+}
+
+/* ------------------------------
+   NOTA FINAL
+------------------------------ */
+function showGrade() {
+    gameOver = true;
+    diceBtn.disabled = true;
+    cardDisplay.style.display = 'none';
+
+    const pesoNivel   = selectedLevel === 'all' ? 2 : WEIGHT[selectedLevel];
+    const maxPossivel = MAX_QUESTIONS * pesoNivel;
+    const rawScore    = maxPossivel > 0 ? (totalPoints / maxPossivel) * 10 : 0;
+    const nota        = Math.min(10, Math.max(0, parseFloat(rawScore.toFixed(1))));
+    const notaStr     = nota.toFixed(1).replace('.', ',');
+
+    let emoji, conceito, cor, feedbackText;
+
+    if (nota >= 9) {
+        emoji = '🏆'; conceito = 'Excelente — Mestre das Misturas!'; cor = '#27ae60';
+        feedbackText = 'Parabéns! Você demonstrou domínio completo do conteúdo sobre substâncias puras, misturas eutéticas e azeotrópicas. Desempenho excepcional!';
+    } else if (nota >= 7) {
+        emoji = '🥇'; conceito = 'Bom — Químico em Formação!'; cor = '#2980b9';
+        feedbackText = 'Muito bem! Você compreende os conceitos principais. Revise os pontos onde errou para atingir a excelência.';
+    } else if (nota >= 5) {
+        emoji = '🥈'; conceito = 'Regular — Continue Estudando!'; cor = '#f39c12';
+        feedbackText = 'Você tem uma base razoável, mas ainda há conceitos importantes a consolidar. Revise os tópicos em que teve dificuldade.';
+    } else if (nota >= 3) {
+        emoji = '🥉'; conceito = 'Insuficiente — Estude Mais!'; cor = '#e67e22';
+        feedbackText = 'Seu desempenho ficou abaixo do esperado. Recomendamos rever os conteúdos antes de jogar novamente.';
+    } else {
+        emoji = '📚'; conceito = 'Muito Baixo — Revise o Conteúdo!'; cor = '#e74c3c';
+        feedbackText = 'O conteúdo ainda não está bem fixado. Volte ao material didático, releia com atenção e tente novamente!';
+    }
+
+    const sugestoes = [];
+    if (track.easy.misses > 0)
+        sugestoes.push('• <strong>Fácil:</strong> revise definições de substância pura, misturas homogêneas e heterogêneas.');
+    if (track.medium.misses > 0)
+        sugestoes.push('• <strong>Médio:</strong> aprofunde-se em misturas eutéticas e azeotrópicas, curvas de aquecimento e destilação.');
+    if (track.hard.misses > 0)
+        sugestoes.push('• <strong>Difícil:</strong> estude a Regra de Fases de Gibbs, diagramas T-x e microestrutura de sólidos eutéticos.');
+    if (sugestoes.length === 0)
+        sugestoes.push('• Parabéns! Não houve erros. Continue assim!');
+
+    document.getElementById('grade-emoji').innerText       = emoji;
+    document.getElementById('grade-number').innerText      = notaStr;
+    document.getElementById('grade-number').style.color    = cor;
+    document.getElementById('grade-label').innerText       = conceito;
+    document.getElementById('grade-label').style.color     = cor;
+    document.getElementById('g-hits').innerText            = hits;
+    document.getElementById('g-misses').innerText          = misses;
+    document.getElementById('g-answered').innerText        = answered;
+    document.getElementById('g-points').innerText          = totalPoints;
+    document.getElementById('grade-feedback').innerHTML    = feedbackText;
+    document.getElementById('grade-suggestions').innerHTML =
+        '<strong>💡 Sugestões para melhorar:</strong><br>' + sugestoes.join('<br>');
+
+    const bar = document.getElementById('grade-bar');
+    bar.style.background = cor;
+    setTimeout(function() { bar.style.width = (nota * 10) + '%'; }, 300);
+
+    document.getElementById('grade-modal').classList.add('show');
+}
+</script>
+</body>
+</html>
